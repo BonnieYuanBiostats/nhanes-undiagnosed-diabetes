@@ -1,0 +1,2 @@
+"model","training_weighting","threshold_source","threshold"
+"Logistic regression","Weighted","5-fold out-of-fold Youden J",0.0326312135104724

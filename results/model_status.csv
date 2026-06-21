@@ -1,0 +1,4 @@
+"model","status","note"
+"Logistic regression","completed","Weighted and unweighted fits completed"
+"XGBoost","completed","Weighted and unweighted fits completed"
+"LightGBM","completed","Weighted and unweighted fits completed"

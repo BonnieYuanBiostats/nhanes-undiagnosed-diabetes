@@ -1,0 +1,186 @@
+---
+title: "Undiagnosed Diabetes in U.S. Adults"
+subtitle: "NHANES August 2021-August 2023: prevalence, prediction, and model comparison"
+date: "`r format(Sys.Date(), '%B %d, %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: hide
+    theme: cosmo
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.align = "center", out.width = "90%")
+library(dplyr)
+library(ggplot2)
+library(knitr)
+library(scales)
+
+dat <- readRDS("data/processed/nhanes_diabetes.rds")
+prevalence <- read.csv("results/weighted_prevalence.csv")
+sample_flow <- read.csv("results/sample_flow.csv")
+comparison <- read.csv("results/model_comparison.csv")
+subgroups <- read.csv("results/subgroup_prevalence.csv")
+quality <- read.csv("data/processed/data_quality.csv")
+weighted_coef <- read.csv("results/logistic_coefficients.csv")
+best_auc <- comparison[which.max(comparison$auc_weighted), ]
+```
+
+# Executive summary
+
+- **Estimated burden.** The survey-weighted prevalence of laboratory evidence of undiagnosed diabetes was **`r percent(prevalence$estimate, accuracy = 0.1)`** (95% CI `r percent(prevalence$ci_low, accuracy = 0.1)` to `r percent(prevalence$ci_high, accuracy = 0.1)`) among classifiable adults without a reported diagnosis.
+- **Model discrimination.** The highest survey-weighted test-set ROC AUC was **`r round(best_auc$auc_weighted, 3)`** for `r best_auc$model` trained `r tolower(best_auc$training_weighting)`. Differences between models are modest and uncertain because the test set is small.
+- **Weighting matters.** Weighted and unweighted training can change calibration, thresholds, sensitivity, and specificity. Survey weights remain essential for population prevalence; their best role in prediction depends on the intended target population and loss function.
+- **Use boundary.** This project is an educational, cross-sectional analysis. A single NHANES laboratory visit is not a confirmed diagnosis, and none of these models should guide individual clinical care.
+
+# Question and estimands
+
+The analysis asks two related questions:
+
+1. What proportion of U.S. adults without a reported diabetes diagnosis have laboratory evidence meeting the study definition of diabetes?
+2. How well can routinely collected demographic, anthropometric, behavioral, and healthcare-access variables distinguish participants meeting that definition?
+
+The first question is a population-estimation problem and uses the NHANES complex survey design. The second is a prediction exercise using one common complete-case cohort, an 80/20 stratified split, and identical predictors across models.
+
+# Data source and cohort construction
+
+Data come from the [CDC National Health and Nutrition Examination Survey, August 2021-August 2023](https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?Cycle=2021-2023). The workflow joins demographics, glycohemoglobin, fasting glucose, diabetes questionnaire, body measures, blood pressure, smoking, physical activity, health insurance, and healthcare-access components by participant identifier.
+
+Because fasting plasma glucose is available in a fasting examination subsample, estimates use the fasting-subsample weight (`WTSAF2YR`) together with masked variance strata and primary sampling units.
+
+```{r sample-flow}
+sample_flow %>%
+  mutate(stage = gsub("_", " ", stage), n = comma(n)) %>%
+  kable(col.names = c("Analysis stage", "Participants"), align = c("l", "r"))
+```
+
+# Outcome and predictors
+
+The outcome is defined among adults aged 20 years or older who do not report a previous diabetes diagnosis. A participant is classified as having laboratory evidence of undiagnosed diabetes when **HbA1c is at least 6.5% or fasting plasma glucose is at least 126 mg/dL**. These thresholds are used as an analytical classification based on one survey visit, not as a confirmed diagnosis.
+
+Predictors are age, sex, race/ethnicity, waist circumference, education, mean systolic blood pressure, smoking status, sedentary minutes, health insurance, and usual source of care. BMI remains in the cleaned dataset for exploration but is omitted from modeling to avoid using two strongly overlapping body-size measures.
+
+# Population prevalence
+
+The design-based estimate is `r percent(prevalence$estimate, accuracy = 0.1)`. The confidence interval reflects the NHANES survey design; it does not capture outcome misclassification from relying on a single visit.
+
+```{r subgroup-figure, echo=FALSE}
+knitr::include_graphics("figures/subgroup_prevalence.png")
+```
+
+Subgroup estimates are descriptive. Wide confidence intervals, especially in smaller groups, should temper interpretation; this report does not test adjusted subgroup contrasts.
+
+```{r subgroup-table}
+subgroups %>%
+  transmute(
+    Variable = if_else(variable == "race_ethnicity", "Race/ethnicity", "Sex"),
+    Group = group,
+    Estimate = percent(estimate, accuracy = 0.1),
+    `95% CI` = paste0(percent(ci_low, accuracy = 0.1), " to ",
+                      percent(ci_high, accuracy = 0.1))
+  ) %>%
+  kable(align = c("l", "l", "r", "r"))
+```
+
+# Modeling strategy
+
+Weighted and unweighted versions of three algorithms are compared:
+
+- logistic regression;
+- XGBoost; and
+- LightGBM.
+
+Every fit uses the same participant split and predictor matrix. For weighted training, fasting-subsample weights are normalized to average one. Each classification threshold maximizes weighted Youden's J using five-fold out-of-fold predictions from the training data; the untouched test set is then used once for performance estimation. This avoids choosing the cutoff on the test set.
+
+ROC AUC is reported both without weights and with fasting-subsample weights. Brier score, accuracy, sensitivity, specificity, and predicted-positive rate are population-weighted. Threshold metrics are conditional on the chosen Youden cutoff and should not be read as clinically optimized operating points.
+
+# Model results
+
+```{r model-figure, echo=FALSE}
+knitr::include_graphics("figures/model_auc.png")
+```
+
+The AUC figure shows limited separation across the six fits. A more elaborate model does not automatically produce a material improvement over logistic regression in this sample.
+
+```{r model-table}
+comparison %>%
+  transmute(
+    Model = model,
+    Training = training_weighting,
+    Threshold = round(threshold, 3),
+    `AUC, unweighted` = round(auc_unweighted, 3),
+    `AUC, weighted` = round(auc_weighted, 3),
+    `Brier, weighted` = round(brier_weighted, 3),
+    `Sensitivity, weighted` = percent(sensitivity_weighted, accuracy = 0.1),
+    `Specificity, weighted` = percent(specificity_weighted, accuracy = 0.1)
+  ) %>%
+  arrange(desc(`AUC, weighted`)) %>%
+  kable(align = c("l", "l", rep("r", 6)))
+```
+
+# Logistic-regression associations
+
+The following table reports exponentiated coefficients from the weighted logistic model. They are conditional associations within the selected complete-case prediction model—not causal effects and not population prevalence ratios.
+
+```{r coefficients}
+weighted_coef %>%
+  filter(term != "(Intercept)") %>%
+  transmute(
+    Term = term,
+    `Reference group` = case_when(
+      startsWith(term, "sex") ~ "Male",
+      startsWith(term, "race_ethnicity") ~ "Mexican American",
+      startsWith(term, "education") ~ "Less than 9th grade",
+      startsWith(term, "smoking_status") ~ "Never",
+      startsWith(term, "health_insurance") ~ "No",
+      startsWith(term, "usual_source_of_care") ~ "No usual place",
+      TRUE ~ "Not applicable"
+    ),
+    `Odds ratio` = round(odds_ratio, 2),
+    `95% CI` = paste0(round(ci_low, 2), " to ", round(ci_high, 2)),
+    `P value` = format.pval(p.value, digits = 2, eps = 0.001)
+  ) %>%
+  kable(align = c("l", "l", "r", "r", "r"))
+```
+
+# Cleaned-data quality
+
+The pipeline writes both RDS and CSV versions of the cleaned analytic dataset. Missingness is retained until an analysis requires complete observations, allowing the Shiny app to display the cleaned cohort while the predictive comparison uses one common complete-case subset.
+
+```{r missingness}
+quality %>%
+  filter(missing_n > 0) %>%
+  arrange(desc(missing_percent)) %>%
+  mutate(missing_percent = percent(missing_percent / 100, accuracy = 0.1)) %>%
+  kable(col.names = c("Variable", "Missing N", "Missing"), align = c("l", "r", "r"))
+```
+
+# Interpretation
+
+The main epidemiologic result is the weighted prevalence estimate, not the prediction ranking. The model comparison suggests that routinely collected features carry moderate discriminatory information, but it does not establish that a boosting model is meaningfully superior. Given the modest number of outcome events and one held-out split, small AUC differences may readily reverse under another split.
+
+For a population-screening research question, weighting can align training more closely with the represented population. For pure individual-level ranking, unweighted training may sometimes perform similarly or better. That tradeoff should be evaluated with repeated validation and with an operating threshold chosen for the real use case, including the relative consequences of missed cases and false positives.
+
+# Limitations
+
+- NHANES is cross-sectional, so associations are not causal.
+- One HbA1c or fasting-glucose result does not satisfy the usual expectation for clinical confirmation in an asymptomatic individual.
+- Complete-case modeling can introduce selection bias.
+- A single train/test split gives an unstable picture of model differences; repeated cross-validation or bootstrap validation is needed.
+- The out-of-fold threshold targets Youden's J, not clinical net benefit, cost, or resource constraints.
+- Subgroup estimates may be imprecise, and model fairness across groups was not established.
+- Survey weights are used as case weights for prediction; this is not the same as fitting a full design-based inferential regression with variance estimation.
+
+# Reproducibility and next steps
+
+Run `Rscript run_pipeline.R` from the project root to install/check packages, obtain source files, clean data, fit all requested weighted and unweighted models, prepare the Shiny app, and rebuild this report.
+
+The strongest next technical extensions are repeated nested resampling, multiple imputation, calibration intercept/slope estimation with uncertainty, subgroup performance assessment, and decision-curve analysis tied to a clearly defined screening context.
+
+# References
+
+1. National Center for Health Statistics. [National Health and Nutrition Examination Survey, August 2021-August 2023](https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?Cycle=2021-2023). Centers for Disease Control and Prevention.
+2. American Diabetes Association Professional Practice Committee. [Diagnosis and Classification of Diabetes: Standards of Care in Diabetes—2026](https://diabetesjournals.org/care/article/49/Supplement_1/S27/163926/2-Diagnosis-and-Classification-of-Diabetes).

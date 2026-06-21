@@ -1,0 +1,11 @@
+"component","description","url","destination","bytes","downloaded"
+"DEMO_L","Demographics and survey design","https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/DEMO_L.XPT","data/raw/DEMO_L.xpt",2582160,TRUE
+"GHB_L","Glycohemoglobin","https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/GHB_L.XPT","data/raw/GHB_L.xpt",174000,TRUE
+"GLU_L","Fasting glucose and fasting-subsample weight","https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/GLU_L.XPT","data/raw/GLU_L.xpt",129200,TRUE
+"DIQ_L","Diabetes questionnaire","https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/DIQ_L.XPT","data/raw/DIQ_L.xpt",847600,TRUE
+"BMX_L","Body measures","https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/BMX_L.XPT","data/raw/BMX_L.xpt",1563200,TRUE
+"BPXO_L","Oscillometric blood pressure","https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/BPXO_L.XPT","data/raw/BPXO_L.xpt",696720,TRUE
+"SMQ_L","Smoking","https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/SMQ_L.XPT","data/raw/SMQ_L.xpt",651120,TRUE
+"PAQ_L","Physical activity","https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/PAQ_L.XPT","data/raw/PAQ_L.xpt",409520,TRUE
+"HIQ_L","Health insurance","https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/HIQ_L.XPT","data/raw/HIQ_L.xpt",455840,TRUE
+"HUQ_L","Healthcare access","https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2021/DataFiles/HUQ_L.XPT","data/raw/HUQ_L.xpt",276080,TRUE
