@@ -46,7 +46,6 @@ Rscript R/04_prepare_app_data.R
 Rscript R/05_render_report.R
 ```
 
-The data acquisition step skips valid files already present, so rerunning the pipeline does not download them again.
 
 ## Project structure
 
@@ -60,13 +59,13 @@ R/
   05_render_report.R     HTML report rendering
 app/
   app.R                  interactive cleaned-data explorer
-  data/                  generated app artifacts (not committed)
+  data/                  generated app artifacts 
   www/styles.css         app styling
-data/raw/                downloaded XPT files (not committed)
-data/processed/          generated cleaned data (not committed)
+data/raw/                downloaded XPT files  
+data/processed/          generated cleaned data  
 docs/index.html          published, self-contained GitHub Pages report
-figures/                 generated report figures (not committed)
-results/                 generated estimates and model outputs (not committed)
+figures/                 generated report figures  
+results/                 generated estimates and model outputs  
 report.Rmd               full report source
 run_pipeline.R           one-command workflow
 ```
@@ -84,8 +83,6 @@ All six fits—weighted and unweighted versions of logistic regression, XGBoost,
 - one untouched test set for the reported metrics.
 
 Weighted training uses normalized fasting-subsample weights. Evaluation includes unweighted and survey-weighted ROC AUC plus weighted Brier score, accuracy, sensitivity, specificity, and predicted-positive rate. The threshold maximizes weighted Youden's J and is not a clinically selected operating point.
-
-If XGBoost or LightGBM is unavailable, the workflow records a transparent skip in `results/model_status.csv` while completing the remaining models.
 
 ## Run the Shiny app
 
@@ -113,16 +110,6 @@ The app provides:
 - `results/subgroup_prevalence.csv`: design-based descriptive subgroup estimates
 - `results/model_comparison.csv`: all requested model metrics
 - `docs/index.html`: full reader-facing report and GitHub Pages entrypoint
-
-## Publish with GitHub Pages
-
-After pushing the repository to GitHub, open **Settings → Pages**. Under
-**Build and deployment**, choose **Deploy from a branch**, then select the
-`main` branch and `/docs` folder. The report will be published at:
-
-```text
-https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/
-```
 
 ## Important limitations
 
